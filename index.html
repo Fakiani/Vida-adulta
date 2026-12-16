@@ -49,6 +49,9 @@ form h3{margin:0;font-size:1.1rem}
 label{display:block;font-size:.82rem;color:var(--mut)}
 input,select,textarea{display:block;width:100%;margin-top:4px;padding:11px;font:inherit;color:var(--ink);background:var(--bg);border:1px solid var(--ln);border-radius:10px}
 textarea{resize:vertical;min-height:64px}
+.chk{display:flex;gap:10px;align-items:center;color:var(--ink);font-size:.95rem}
+.chk input{width:20px;height:20px;margin:0;accent-color:var(--ac)}
+input:disabled{opacity:.5}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .bar{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap}
 .bar div{display:flex;gap:8px}
@@ -81,6 +84,7 @@ textarea{resize:vertical;min-height:64px}
       <label>Marca<input id="f-brand" type="text" autocomplete="off"></label>
       <label>Quantidade / tamanho<input id="f-qty" type="text" autocomplete="off" placeholder="Ex.: 90 g"></label>
     </div>
+    <label class="chk"><input id="f-free" type="checkbox"> Veio de graça</label>
     <label>Preço pago (R$)<input id="f-price" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00"></label>
     <div class="two">
       <label>Abri em<input id="f-open" type="date"></label>
@@ -177,11 +181,11 @@ textarea{resize:vertical;min-height:64px}
         var right=el("div","big");
         if(isOpen){
           var d=Math.max(0,diff(it.open,today()));
-          right.textContent=money(it.price);
+          right.textContent=it.price===0?"Grátis":money(it.price);
           right.appendChild(el("small",null,d===0?"aberto hoje":"há "+dword(d)));
         }else{
-          right.textContent=mcpd(cpd(it))+"/dia";
-          right.appendChild(el("small",null,dword(days(it))+" · "+money(it.price)));
+          right.textContent=it.price===0?"Grátis":mcpd(cpd(it))+"/dia";
+          right.appendChild(el("small",null,it.price===0?"durou "+dword(days(it)):dword(days(it))+" · "+money(it.price)));
         }
         li.appendChild(left);li.appendChild(right);
         if(isOpen){
@@ -204,10 +208,10 @@ textarea{resize:vertical;min-height:64px}
   }
 
   function viewRanking(m){
-    var done=visible().filter(function(i){return i.end}).sort(function(a,b){return cpd(a)-cpd(b)});
-    m.appendChild(el("p","sub","Do menor para o maior custo por dia. Conta só itens que já acabaram: preço ÷ dias entre abrir e acabar (mínimo de 1 dia)."));
+    var done=visible().filter(function(i){return i.end&&i.price>0}).sort(function(a,b){return cpd(a)-cpd(b)});
+    m.appendChild(el("p","sub","Do menor para o maior custo por dia. Conta só itens pagos que já acabaram: preço ÷ dias entre abrir e acabar (mínimo de 1 dia). Itens grátis ficam fora."));
     if(!done.length){
-      m.appendChild(el("p","empty","Ainda não há itens terminados. Marque um item como \"Acabou hoje\" para ele entrar aqui."));
+      m.appendChild(el("p","empty","Ainda não há itens pagos terminados. Marque um item como \"Acabou hoje\" para ele entrar aqui."));
       return;
     }
     var ul=el("ul");ul.style.marginTop="10px";
@@ -291,6 +295,7 @@ textarea{resize:vertical;min-height:64px}
     toggleNew();
   }
   function toggleNew(){var on=$("f-cat").value===NEWCAT;$("newcatw").hidden=!on}
+  function syncFree(){var on=$("f-free").checked;$("f-price").disabled=on;if(on)$("f-price").value=""}
   function openForm(it){
     ui.edit=it||null;delArmed=false;
     $("ftitle").textContent=it?"Editar item":"Novo item";
@@ -300,7 +305,9 @@ textarea{resize:vertical;min-height:64px}
     $("f-newcat").value="";
     $("f-brand").value=it?it.brand||"":"";
     $("f-qty").value=it?it.qty||"":"";
-    $("f-price").value=it?f(it.price,2):"";
+    $("f-free").checked=!!it&&it.price===0;
+    $("f-price").value=it&&it.price>0?f(it.price,2):"";
+    syncFree();
     $("f-open").value=it?it.open:today();
     $("f-end").value=it&&it.end?it.end:"";
     $("f-note").value=it?it.note||"":"";
@@ -309,6 +316,7 @@ textarea{resize:vertical;min-height:64px}
     if(!it)$("f-name").focus();
   }
   $("f-cat").onchange=toggleNew;
+  $("f-free").onchange=syncFree;
   $("f-cancel").onclick=function(){$("dlg").close()};
   $("f-del").onclick=function(){
     if(!ui.edit)return;
@@ -319,9 +327,9 @@ textarea{resize:vertical;min-height:64px}
   $("frm").onsubmit=function(ev){
     ev.preventDefault();
     var err=$("err");
-    var name=$("f-name").value.trim(), price=num($("f-price").value), open=$("f-open").value, end=$("f-end").value;
+    var name=$("f-name").value.trim(), price=$("f-free").checked?0:num($("f-price").value), open=$("f-open").value, end=$("f-end").value;
     if(!name){err.textContent="Informe o nome do item.";return}
-    if(!(price>=0)){err.textContent="Informe o preço com um número, por exemplo 4,50.";return}
+    if(!(price>=0)){err.textContent="Informe o preço com um número, por exemplo 4,50, ou marque \"Veio de graça\".";return}
     if(!open){err.textContent="Informe a data em que abriu.";return}
     if(end&&end<open){err.textContent="A data em que acabou não pode ser anterior à de abertura.";return}
     var cid=$("f-cat").value;
