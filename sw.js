@@ -1,6 +1,6 @@
-/* Service worker do Rende: guarda o app no aparelho para abrir offline.
+/* Service worker do Vida adulta: guarda o app no aparelho para abrir offline.
    Ao mudar qualquer arquivo do app, aumente o número em VERSION. */
-var VERSION = "rende-v2";
+var VERSION = "rende-v3";
 var FILES = ["./", "index.html", "manifest.webmanifest", "icon-192.png", "icon-512.png", "icon-maskable-512.png"];
 
 self.addEventListener("install", function (e) {
